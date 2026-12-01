@@ -1,6 +1,10 @@
 """Explicit, dependency-free computations with strict input validation."""
 
+import argparse
+import csv
+import json
 import math
+from pathlib import Path
 from statistics import mean, stdev
 
 
@@ -96,12 +100,63 @@ def paired_response(rows):
     }
 
 
-import argparse
-import csv
-import json
-from pathlib import Path
+def read_csv(stream, command):
+    """Read a strict schema; errors identify lines/fields without echoing values.
 
-
+    Column order may vary. Blank records, extra columns, incomplete rows,
+    invalid values, and duplicate subject IDs are rejected, not dropped.
+    """
+    schemas = {
+        "angles": ("time_s", "angle_deg"),
+        "responses": ("subject_id", "a_baseline", "a_post", "b_baseline", "b_post"),
+    }
+    if command not in schemas:
+        raise ValueError("Unknown CSV schema")
+    required = schemas[command]
+    reader = csv.reader(stream, strict=True)
+    rows, seen, previous_time = [], set(), None
+    try:
+        header = next(reader, [])
+        if header:
+            header[0] = header[0].removeprefix("\ufeff")
+        if len(header) != len(required) or set(header) != set(required):
+            raise ValueError("CSV header must contain exactly: " + ",".join(required))
+        for cells in reader:
+            line = reader.line_num
+            if len(cells) != len(header):
+                raise ValueError(f"CSV line {line}: incorrect number of fields")
+            row = dict(zip(header, cells))
+            for field in required:
+                value = row[field].strip()
+                if not value:
+                    raise ValueError(f"CSV line {line}: missing {field}")
+                if field == "subject_id":
+                    if value in seen:
+                        raise ValueError(f"CSV line {line}: duplicate subject_id")
+                    seen.add(value)
+                    row[field] = value
+                    continue
+                try:
+                    numeric = float(value)
+                except ValueError:
+                    raise ValueError(f"CSV line {line}: {field} must be numeric") from None
+                if not math.isfinite(numeric):
+                    raise ValueError(f"CSV line {line}: {field} must be finite")
+                if field.endswith("_baseline") and numeric <= 0:
+                    raise ValueError(f"CSV line {line}: {field} must be positive")
+                if field == "angle_deg" and not 0 <= numeric <= 180:
+                    raise ValueError(f"CSV line {line}: angle_deg must be between 0 and 180")
+                if field == "time_s":
+                    if previous_time is not None and numeric <= previous_time:
+                        raise ValueError(f"CSV line {line}: time_s must strictly increase")
+                    previous_time = numeric
+                row[field] = numeric
+            rows.append(row)
+    except csv.Error:
+        raise ValueError(f"CSV line {reader.line_num}: malformed CSV") from None
+    if len(rows) < 2:
+        raise ValueError("CSV requires at least two complete data rows")
+    return rows
 
 
 def main():
@@ -110,14 +165,18 @@ def main():
     parser.add_argument("csv_file", type=Path)
     args = parser.parse_args()
     try:
-        with args.csv_file.open(newline="", encoding="utf-8") as stream:
-            rows = list(csv.DictReader(stream))
+        with args.csv_file.open(newline="", encoding="utf-8-sig") as stream:
+            rows = read_csv(stream, args.command)
         if args.command == "angles":
             result = summarize_angles([r["time_s"] for r in rows],
                                       [r["angle_deg"] for r in rows])
         else:
             result = paired_response(rows)
-    except (OSError, KeyError, ValueError, TypeError) as exc:
+    except OSError:
+        parser.error("Cannot read input CSV; check the path and access permissions")
+    except UnicodeError:
+        parser.error("Input CSV must use UTF-8 encoding")
+    except (KeyError, ValueError, TypeError) as exc:
         parser.error(str(exc))
     print(json.dumps(result, indent=2, allow_nan=False))
 

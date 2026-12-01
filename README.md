@@ -59,7 +59,7 @@ or clinical interpretations are supplied. Define measurement windows externally.
 ## Contributions and next steps
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md). Priorities are independent numerical
-review, CSV errors with row numbers, and better sampling diagnostics. Any future
+review, better sampling diagnostics and additional geometry tests. Any future
 coordinate adapter needs explicit units and synthetic validation cases.
 
 ## Privacy and scope
@@ -69,8 +69,10 @@ unpublished results, collaborator details, internal research documents, or
 original institutional code. Keep examples and public issues synthetic.
 
 The tool runs locally and contains no telemetry or network calls. Computed JSON
-is written to standard output. Input errors may include paths supplied by the
-caller; remove private details before posting error messages.
+is written to standard output. CSV validation errors identify the line and expected field without repeating raw
+cell values. Header mismatches, blank records, malformed quotes, missing cells,
+extra columns, and invalid numerical inputs are rejected. Column order may vary.
+Review any error report before posting it publicly.
 
 ## License
 
