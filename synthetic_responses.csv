@@ -1,0 +1,4 @@
+subject_id,a_baseline,a_post,b_baseline,b_post
+synthetic_001,10,14,10,15
+synthetic_002,20,28,20,26
+synthetic_003,10,12,10,14
