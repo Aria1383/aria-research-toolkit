@@ -6,15 +6,21 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
+        os: [ubuntu-latest, windows-latest]
         python-version: ['3.10', '3.12', '3.13']
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
       - run: python -m unittest discover -v
+      - run: python researchkit.py --version
       - run: python researchkit.py angles synthetic_angles.csv
       - run: python researchkit.py responses synthetic_responses.csv
+      - run: python researchkit.py landmarks synthetic_landmarks.csv --scale-x 2 --scale-y 1 --angles-csv ci_angles.csv --html-report ci_report.html --synthetic
