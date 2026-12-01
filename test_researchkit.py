@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 import unittest
 
-from researchkit import elbow_angle, paired_response, summarize_angles, read_csv
+from researchkit import elbow_angle, paired_response, summarize_angles, read_csv, sampling_diagnostics, analyze_angles, render_angle_report
 
 
 class AngleTests(unittest.TestCase):
@@ -140,6 +140,118 @@ class CsvTests(unittest.TestCase):
             self.assertEqual(result.stdout, "")
             self.assertIn("line 3: angle_deg must be numeric", result.stderr)
             self.assertNotIn("PRIVATE_VALUE", result.stderr)
+
+
+
+class WorkflowTests(unittest.TestCase):
+    def test_bundled_demo_is_reproducible(self):
+        from make_demo import demo_artifacts
+        import xml.etree.ElementTree as ET
+        root = Path(__file__).resolve().parent
+        for name, content in demo_artifacts().items():
+            self.assertEqual((root / name).read_text(), content)
+        ET.fromstring((root / 'synthetic_preview.svg').read_text())
+
+    def test_bundled_gap_example(self):
+        source = Path(__file__).with_name('synthetic_irregular_angles.csv')
+        with source.open(newline='') as stream:
+            rows = read_csv(stream, 'angles')
+        result = analyze_angles([r['time_s'] for r in rows], [r['angle_deg'] for r in rows], 0.2)
+        self.assertEqual(result['samples'], 186)
+        self.assertAlmostEqual(result['sampling']['max_interval_s'], 0.8)
+        self.assertEqual(result['sampling']['intervals_above_threshold'], 1)
+
+    def test_sampling_irregular_hand_calculation(self):
+        result = sampling_diagnostics([0, 0.5, 2], 1.0)
+        self.assertEqual(result["min_interval_s"], 0.5)
+        self.assertEqual(result["median_interval_s"], 1.0)
+        self.assertEqual(result["max_interval_s"], 1.5)
+        self.assertEqual(result["intervals_above_threshold"], 1)
+
+    def test_two_samples_and_strict_threshold(self):
+        result = sampling_diagnostics([0, 1], 1)
+        self.assertEqual(result["intervals_above_threshold"], 0)
+        self.assertEqual(result["min_interval_s"], result["median_interval_s"])
+        self.assertEqual(result["median_interval_s"], result["max_interval_s"])
+
+    def test_no_implicit_quality_threshold(self):
+        result = sampling_diagnostics([0, 1, 20])
+        self.assertIsNone(result["gap_threshold_s"])
+        self.assertIsNone(result["intervals_above_threshold"])
+
+    def test_invalid_sampling(self):
+        for times in ([], [0], [0, 0], [1, 0], [0, math.inf], [-1e308, 0, 1e308]):
+            with self.subTest(times=times), self.assertRaises(ValueError):
+                sampling_diagnostics(times)
+        for threshold in (0, -1, math.nan, math.inf):
+            with self.subTest(threshold=threshold), self.assertRaises(ValueError):
+                sampling_diagnostics([0, 1], threshold)
+
+    def test_diagnostics_preserve_endpoints(self):
+        times, angles = [0, 0.5, 2], [180, 90, 180]
+        summary = summarize_angles(times, angles)
+        combined = analyze_angles(times, angles, 0.75)
+        self.assertEqual(summary, {k: combined[k] for k in summary})
+        self.assertEqual(combined["samples"], 3)
+
+    def test_oblique_geometry_under_rotation(self):
+        # Dot((1,0),(1/2,sqrt(3)/2)) = 1/2, so angle = 60 degrees.
+        a, e, b = (1, 0), (0, 0), (0.5, math.sqrt(3)/2)
+        def rotate(p):
+            c, s = math.cos(0.73), math.sin(0.73)
+            return (p[0]*c-p[1]*s, p[0]*s+p[1]*c)
+        self.assertAlmostEqual(elbow_angle(a, e, b), 60, places=10)
+        self.assertAlmostEqual(elbow_angle(*map(rotate, (a,e,b))), 60, places=10)
+        # Rotation about x-axis takes (x,y,0) to (x,y*cos(q),y*sin(q)).
+        def rotate3(p):
+            return (p[0], p[1]*math.cos(0.91), p[1]*math.sin(0.91))
+        self.assertAlmostEqual(elbow_angle(*map(rotate3, (a,e,b))), 60, places=10)
+
+    def test_report_is_deterministic_and_self_contained(self):
+        text = render_angle_report([0, 0.5, 2], [180, 90, 180], 1, True)
+        self.assertEqual(text, render_angle_report([0, 0.5, 2], [180, 90, 180], 1, True))
+        self.assertEqual(text.count('<svg '), 3)
+        self.assertEqual(text.count('<polyline '), 3)
+        self.assertIn('Synthetic demonstration', text)
+        self.assertIn('1 interval(s)', text)
+        self.assertIn('default-src', text)
+        self.assertNotIn('<script', text)
+        self.assertNotIn('src=', text)
+        self.assertNotIn('href=', text)
+        self.assertNotIn('subject_id', text)
+
+    def test_report_has_explicit_label_and_constant_signal(self):
+        text = render_angle_report([100, 101], [90, 90])
+        self.assertIn('Local analysis report', text)
+        self.assertIn('No gap threshold selected', text)
+        self.assertNotIn('nan', text)
+        self.assertNotIn('inf,', text)
+
+    def test_cli_report_and_no_overwrite(self):
+        script = Path(__file__).with_name('researchkit.py')
+        source = script.with_name('synthetic_angles.csv')
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp) / 'report.html'
+            command = [sys.executable, str(script), 'angles', str(source),
+                       '--html-report', str(report), '--gap-threshold-s', '0.75', '--synthetic']
+            result = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout)['sampling']['intervals_above_threshold'], 0)
+            self.assertIn('Synthetic demonstration', report.read_text())
+            before = report.read_bytes()
+            result = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn('Report already exists', result.stderr)
+            self.assertEqual(report.read_bytes(), before)
+
+    def test_response_command_rejects_angle_options(self):
+        script = Path(__file__).with_name('researchkit.py')
+        source = script.with_name('synthetic_responses.csv')
+        result = subprocess.run([sys.executable,str(script),'responses',str(source),
+                                 '--gap-threshold-s','1'], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, '')
+        self.assertIn('only to the angles command', result.stderr)
 
 
 if __name__ == "__main__":

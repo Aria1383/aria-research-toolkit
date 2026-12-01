@@ -9,6 +9,6 @@ Only submit material you have permission to release. Use synthetic examples.
 Do not attach participant data, videos, internal documents, credentials, or
 institutional software. Keep public error reports limited to synthetic inputs.
 
-Useful contributions include row-specific CSV errors, additional geometry edge
-cases, and documentation of sampling limitations. Discuss major changes first.
+Useful contributions include independently derived numerical examples, documentation of sampling limitations,
+and coordinate-format adapters with explicit axis scaling. Discuss major changes first.
 Contributions are reviewed for correctness and utility.
