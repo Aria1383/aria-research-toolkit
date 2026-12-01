@@ -1,6 +1,7 @@
 {
   "synthetic": true,
   "version": "0.3.0",
+  "published_metric_precision": "12 significant decimal digits; calculations retain full precision",
   "angle_formula": "110 + 50*cos(pi*t) degrees",
   "instantaneous_derivative_formula": "-50*pi*sin(pi*t) degrees/second",
   "noise_formula": "0.4*sin(12*pi*t) degrees when enabled",
@@ -14,32 +15,32 @@
       "scenario": "regular_clean",
       "noise_amplitude_deg": 0.0,
       "samples": 201,
-      "midpoint_derivative_rmse_deg_s": 0.1141561841118924,
-      "peak_absolute_velocity_deg_s": 156.43446504023308,
+      "midpoint_derivative_rmse_deg_s": 0.114156184112,
+      "peak_absolute_velocity_deg_s": 156.43446504,
       "intervals_above_0_2_s": 0
     },
     {
       "scenario": "regular_noisy",
       "noise_amplitude_deg": 0.4,
       "samples": 201,
-      "midpoint_derivative_rmse_deg_s": 9.153694296532361,
-      "peak_absolute_velocity_deg_s": 164.89326348341908,
+      "midpoint_derivative_rmse_deg_s": 9.15369429653,
+      "peak_absolute_velocity_deg_s": 164.893263483,
       "intervals_above_0_2_s": 0
     },
     {
       "scenario": "gap_clean",
       "noise_amplitude_deg": 0.0,
       "samples": 186,
-      "midpoint_derivative_rmse_deg_s": 2.6732762972671043,
-      "peak_absolute_velocity_deg_s": 156.43446504023308,
+      "midpoint_derivative_rmse_deg_s": 2.67327629727,
+      "peak_absolute_velocity_deg_s": 156.43446504,
       "intervals_above_0_2_s": 1
     },
     {
       "scenario": "gap_noisy",
       "noise_amplitude_deg": 0.4,
       "samples": 186,
-      "midpoint_derivative_rmse_deg_s": 9.509674421121682,
-      "peak_absolute_velocity_deg_s": 164.89326348341908,
+      "midpoint_derivative_rmse_deg_s": 9.50967442112,
+      "peak_absolute_velocity_deg_s": 164.893263483,
       "intervals_above_0_2_s": 1
     }
   ]

@@ -42,8 +42,14 @@ def benchmark_artifacts():
     scenarios = benchmark_scenarios()
     metrics = [{k: v for k, v in s.items() if k not in
                 ("midpoints", "velocities", "reference_derivative")} for s in scenarios]
+    # Python versions and platform math libraries can differ in the last few
+    # binary digits. Publish an explicit precision while retaining full-precision
+    # calculations and the independent analytic checks in benchmark_scenarios.
+    metrics = [{key: float(format(value, ".12g")) if isinstance(value, float) else value
+                for key, value in row.items()} for row in metrics]
     description = {
         "synthetic": True, "version": VERSION,
+        "published_metric_precision": "12 significant decimal digits; calculations retain full precision",
         "angle_formula": "110 + 50*cos(pi*t) degrees",
         "instantaneous_derivative_formula": "-50*pi*sin(pi*t) degrees/second",
         "noise_formula": "0.4*sin(12*pi*t) degrees when enabled",

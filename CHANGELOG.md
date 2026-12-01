@@ -8,6 +8,8 @@
 - Add a reproducible four-scenario noise/sampling comparison with analytic reference.
 - Reject overflow in signed velocity range and avoid unnecessary percentage overflow.
 - Include applied coordinate scales in landmark-command JSON output.
+- Publish synthetic benchmark metrics at a declared precision across Python versions.
+- Run hosted tests on Linux and Windows using current official GitHub actions.
 - Add a command-line version flag and numerical/integration regression tests.
 
 ## 0.2.0

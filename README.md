@@ -69,6 +69,8 @@ with a data-row error; no observation is silently removed.
 ![Four synthetic sampling and noise scenarios](synthetic_noise_preview.svg)
 
 Run `python noise_demo.py` to regenerate the JSON, HTML, and SVG comparison.
+Published JSON metrics use 12 significant decimal digits for cross-version
+reproducibility; calculations and analytic tests retain full precision.
 Every scenario starts with the same invented motion:
 
 - Angle: 110 + 50 cos(pi t) degrees.
