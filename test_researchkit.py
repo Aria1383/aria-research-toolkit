@@ -149,8 +149,8 @@ class WorkflowTests(unittest.TestCase):
         import xml.etree.ElementTree as ET
         root = Path(__file__).resolve().parent
         for name, content in demo_artifacts().items():
-            self.assertEqual((root / name).read_text(), content)
-        ET.fromstring((root / 'synthetic_preview.svg').read_text())
+            self.assertEqual((root / name).read_text(encoding="utf-8"), content)
+        ET.fromstring((root / 'synthetic_preview.svg').read_text(encoding="utf-8"))
 
     def test_bundled_gap_example(self):
         source = Path(__file__).with_name('synthetic_irregular_angles.csv')
@@ -237,7 +237,7 @@ class WorkflowTests(unittest.TestCase):
             result = subprocess.run(command, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(json.loads(result.stdout)['sampling']['intervals_above_threshold'], 0)
-            self.assertIn('Synthetic demonstration', report.read_text())
+            self.assertIn('Synthetic demonstration', report.read_text(encoding="utf-8"))
             before = report.read_bytes()
             result = subprocess.run(command, capture_output=True, text=True)
             self.assertEqual(result.returncode, 2)
@@ -256,3 +256,4 @@ class WorkflowTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

@@ -83,7 +83,7 @@ class OutputAndNumericalTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 write_new_outputs([(new, "new data"), (existing, "replacement")])
             self.assertFalse(new.exists())
-            self.assertEqual(existing.read_text(), "original")
+            self.assertEqual(existing.read_text(encoding="utf-8"), "original")
 
     def test_write_failure_rolls_back_earlier_outputs(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -104,7 +104,7 @@ class OutputAndNumericalTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             a, b = Path(tmp) / "a", Path(tmp) / "b"
             write_new_outputs([(a, "one"), (b, "two")])
-            self.assertEqual((a.read_text(), b.read_text()), ("one", "two"))
+            self.assertEqual((a.read_text(encoding="utf-8"), b.read_text(encoding="utf-8")), ("one", "two"))
 
     def test_velocity_range_overflow_rejected(self):
         with self.assertRaisesRegex(ValueError, "velocity range overflow"):
@@ -146,7 +146,7 @@ class NoiseBenchmarkTests(unittest.TestCase):
         import xml.etree.ElementTree as ET
         artifacts = benchmark_artifacts()
         for name, content in artifacts.items():
-            self.assertEqual((ROOT / name).read_text(), content)
+            self.assertEqual((ROOT / name).read_text(encoding="utf-8"), content)
         ET.fromstring(artifacts["synthetic_noise_preview.svg"])
         payload = json.loads(artifacts["synthetic_noise_benchmark.json"])
         self.assertTrue(payload["synthetic"])
