@@ -5,10 +5,11 @@ import csv
 from html import escape
 import json
 import math
+import os
 from pathlib import Path
 from statistics import mean, median, stdev
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 
 def _finite(values):
@@ -56,12 +57,15 @@ def summarize_angles(times, angles):
     velocities = [(b - a) / d for a, b, d in zip(angles, angles[1:], dt)]
     if not all(math.isfinite(v) for v in velocities):
         raise ValueError("Angular velocity overflow")
+    velocity_range = max(velocities) - min(velocities)
+    if not math.isfinite(velocity_range):
+        raise ValueError("Signed velocity range overflow")
     return {
         "samples": len(angles),
         "duration_s": times[-1] - times[0],
         "observed_angle_range_deg": max(angles) - min(angles),
         "peak_absolute_velocity_deg_s": max(map(abs, velocities)),
-        "signed_velocity_range_deg_s": max(velocities) - min(velocities),
+        "signed_velocity_range_deg_s": velocity_range,
     }
 
 
@@ -86,7 +90,7 @@ def paired_response(rows):
         if a0 <= 0 or b0 <= 0:
             raise ValueError("Positive baselines required for percentage change")
         da, db = a1 - a0, b1 - b0
-        values = (da, db, db - da, 100 * da / a0, 100 * db / b0)
+        values = (da, db, db - da, (da / a0) * 100, (db / b0) * 100)
         if not all(math.isfinite(v) for v in values):
             raise ValueError("Response calculation overflow")
         pairs.append(dict(zip(("a_change", "b_change", "difference_b_minus_a",
@@ -94,7 +98,7 @@ def paired_response(rows):
     if len(pairs) < 2:
         raise ValueError("At least two complete subject pairs required")
     differences = [p["difference_b_minus_a"] for p in pairs]
-    return {
+    result = {
         "n_pairs": len(pairs),
         "mean_a_change": mean(p["a_change"] for p in pairs),
         "mean_b_change": mean(p["b_change"] for p in pairs),
@@ -103,6 +107,9 @@ def paired_response(rows):
         "mean_a_percent_change": mean(p["a_percent_change"] for p in pairs),
         "mean_b_percent_change": mean(p["b_percent_change"] for p in pairs),
     }
+    if not all(math.isfinite(v) for v in result.values()):
+        raise ValueError("Response summary overflow")
+    return result
 
 
 def read_csv(stream, command):
@@ -113,6 +120,7 @@ def read_csv(stream, command):
     """
     schemas = {
         "angles": ("time_s", "angle_deg"),
+        "landmarks": ("time_s", "shoulder_x", "shoulder_y", "elbow_x", "elbow_y", "wrist_x", "wrist_y"),
         "responses": ("subject_id", "a_baseline", "a_post", "b_baseline", "b_post"),
     }
     if command not in schemas:
@@ -162,6 +170,59 @@ def read_csv(stream, command):
     if len(rows) < 2:
         raise ValueError("CSV requires at least two complete data rows")
     return rows
+
+
+def angles_from_landmarks(rows, scale_x=1.0, scale_y=1.0):
+    """Convert generic 2D shoulder/elbow/wrist rows to an angle time series.
+
+    No pose model or study code is included. Axis scales map input coordinates
+    to equal units: for normalized image coordinates use width and height.
+    All rows are retained or the recording is rejected; none are imputed.
+    """
+    scale_x, scale_y = _finite([scale_x, scale_y])
+    if scale_x <= 0 or scale_y <= 0:
+        raise ValueError("Coordinate axis scales must be positive")
+    output = []
+    for index, row in enumerate(rows, 1):
+        try:
+            time, = _finite([row["time_s"]])
+            points = [tuple(_finite([float(row[name + "_x"]) * scale_x,
+                                      float(row[name + "_y"]) * scale_y]))
+                      for name in ("shoulder", "elbow", "wrist")]
+            angle = elbow_angle(*points)
+        except (KeyError, TypeError, ValueError, OverflowError):
+            raise ValueError(f"Landmark data row {index}: invalid or degenerate coordinates") from None
+        output.append({"time_s": time, "angle_deg": angle})
+    summarize_angles([r["time_s"] for r in output], [r["angle_deg"] for r in output])
+    return output
+
+
+def write_new_outputs(outputs):
+    """Create output files exclusively; remove this call's creations on failure.
+
+    Existing files are never replaced. Multiple outputs are prepared before this
+    function is called. Rollback is best effort, not a crash-safe transaction.
+    """
+    paths = [Path(path) for path, _ in outputs]
+    if len({path.resolve() for path in paths}) != len(paths):
+        raise ValueError("Output destinations must be distinct")
+    created = []
+    try:
+        for path, content in outputs:
+            path = Path(path)
+            with path.open("x", encoding="utf-8", newline="") as stream:
+                info = os.fstat(stream.fileno())
+                created.append((path, info.st_dev, info.st_ino))
+                stream.write(content)
+    except (OSError, UnicodeError):
+        for path, device, inode in reversed(created):
+            try:
+                current = path.lstat()
+                if (current.st_dev, current.st_ino) == (device, inode):
+                    path.unlink()
+            except OSError:
+                pass
+        raise
 
 
 def sampling_diagnostics(times, gap_threshold_s=None):
@@ -246,7 +307,7 @@ def render_angle_report(times, angles, gap_threshold_s=None, synthetic=False):
 
     The report includes the angle signal and derived velocities, so it may reveal
     sensitive measurements. Keep reports local unless cleared for disclosure.
-    It contains no input path, subject identifier, or source-file contents.
+    It contains no input path or subject identifier.
     """
     times, angles = _finite(times), _finite(angles)
     result = analyze_angles(times, angles, gap_threshold_s)
@@ -311,7 +372,8 @@ def render_angle_report(times, angles, gap_threshold_s=None, synthetic=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("angles", "responses"))
+    parser.add_argument("--version", action="version", version=f"Aria Research Toolkit {VERSION}")
+    parser.add_argument("command", choices=("angles", "landmarks", "responses"))
     parser.add_argument("csv_file", type=Path)
     parser.add_argument("--gap-threshold-s", type=float,
                         help="Flag angle intervals strictly above this user-selected duration")
@@ -319,35 +381,61 @@ def main():
                         help="Write a local angle report to a new file; existing files are never overwritten")
     parser.add_argument("--synthetic", action="store_true",
                         help="Label the angle report as synthetic; use only for invented data")
+    parser.add_argument("--scale-x", type=float, default=1.0,
+                        help="Landmark x-coordinate scale (image width for normalized x)")
+    parser.add_argument("--scale-y", type=float, default=1.0,
+                        help="Landmark y-coordinate scale (image height for normalized y)")
+    parser.add_argument("--angles-csv", type=Path,
+                        help="Export derived landmark angles to a new CSV file")
     args = parser.parse_args()
-    if args.command != "angles" and (args.gap_threshold_s is not None or args.html_report or args.synthetic):
-        parser.error("Report and sampling options apply only to the angles command")
+    if args.command == "responses" and (args.gap_threshold_s is not None or args.html_report or args.synthetic):
+        parser.error("Report and sampling options apply only to the angles command or landmarks command")
+    if args.command != "landmarks" and (args.scale_x != 1 or args.scale_y != 1 or args.angles_csv):
+        parser.error("Coordinate scale and export options apply only to the landmarks command")
     try:
         with args.csv_file.open(newline="", encoding="utf-8-sig") as stream:
             rows = read_csv(stream, args.command)
-        if args.command == "angles":
+        outputs = []
+        if args.command == "landmarks":
+            rows = angles_from_landmarks(rows, args.scale_x, args.scale_y)
+            if args.angles_csv:
+                import io
+                buffer = io.StringIO(newline="")
+                writer = csv.DictWriter(buffer, fieldnames=("time_s", "angle_deg"), lineterminator="\n")
+                writer.writeheader()
+                writer.writerows(rows)
+                outputs.append((args.angles_csv, buffer.getvalue()))
+        if args.command in ("angles", "landmarks"):
             times = [r["time_s"] for r in rows]
             angles = [r["angle_deg"] for r in rows]
             result = analyze_angles(times, angles, args.gap_threshold_s)
+            if args.command == "landmarks":
+                result["coordinate_conversion"] = {
+                    "source": "generic_2d_landmarks",
+                    "scale_x": args.scale_x,
+                    "scale_y": args.scale_y,
+                }
             if args.html_report:
                 report = render_angle_report(times, angles, args.gap_threshold_s, args.synthetic)
-                try:
-                    with args.html_report.open("x", encoding="utf-8") as output:
-                        output.write(report)
-                except FileExistsError:
-                    parser.error("Report already exists; choose a new output filename")
-                except OSError:
-                    parser.error("Cannot write report; check output directory and access permissions")
+                outputs.append((args.html_report, report))
         else:
             result = paired_response(rows)
+        payload = json.dumps(result, indent=2, allow_nan=False)
+        try:
+            write_new_outputs(outputs)
+        except FileExistsError:
+            parser.error("Report already exists or another output exists; choose new output filenames")
+        except OSError:
+            parser.error("Cannot write output; check directories and access permissions")
     except OSError:
         parser.error("Cannot read input CSV; check the path and access permissions")
     except UnicodeError:
         parser.error("Input CSV must use UTF-8 encoding")
-    except (KeyError, ValueError, TypeError) as exc:
+    except (KeyError, ValueError, TypeError, OverflowError) as exc:
         parser.error(str(exc))
-    print(json.dumps(result, indent=2, allow_nan=False))
+    print(payload)
 
 
 if __name__ == "__main__":
     main()
+

@@ -3,7 +3,8 @@
 Inspect movement recordings before interpreting their summary statistics.
 The toolkit turns an angle CSV into a numerical summary and a standalone visual
 report showing the signal, adjacent-sample velocity, and observed sampling
-intervals. It also provides descriptive summaries for paired baseline/post data.
+intervals. It also converts generic 2D landmark coordinates into angles and provides descriptive
+summaries for paired baseline/post data.
 
 Python 3.10 or newer. No runtime dependencies. All bundled datasets are synthetic.
 This is an AI-assisted research utility, not original study software or a clinically
@@ -34,6 +35,63 @@ A generated preview is included as `synthetic_report.html`: download and open it
 locally. The report includes three charts, an exact summary table, methodological
 limitations, and a description of the data embedded in the file.
 
+## From landmark coordinates to a report
+
+The `landmarks` command accepts one shoulder/elbow/wrist observation per CSV row:
+
+```text
+time_s,shoulder_x,shoulder_y,elbow_x,elbow_y,wrist_x,wrist_y
+```
+
+It does not estimate landmarks from video. Export or reformat coordinates from
+your own permitted source into this schema. All axes must map to equal units.
+For normalized image coordinates, supply image width as `--scale-x` and image
+height as `--scale-y`. For pixel coordinates with equal axis units, both scales
+can remain 1. A 2D projection is not a calibrated anatomical 3D measurement.
+
+The bundled invented example represents a frame twice as wide as it is tall:
+
+```sh
+python researchkit.py landmarks synthetic_landmarks.csv --scale-x 2 --scale-y 1 --angles-csv derived_angles.csv --html-report landmark_report.html --synthetic
+```
+
+Its expected interior angles are 180, 120, 60, 120, and 180 degrees. An unscaled
+calculation gives different angles because x and y would represent unequal
+physical units. The JSON includes the applied coordinate scales for traceability.
+Derived CSVs contain only timestamps and interior angles. Both exports are created
+exclusively; existing files are never replaced. If a multi-output export fails,
+files created by that call are removed on a best-effort basis. This rollback is
+not a crash-safe transaction. Invalid or degenerate geometry rejects the recording
+with a data-row error; no observation is silently removed.
+
+## Synthetic noise-sensitivity comparison
+
+![Four synthetic sampling and noise scenarios](synthetic_noise_preview.svg)
+
+Run `python noise_demo.py` to regenerate the JSON, HTML, and SVG comparison.
+Every scenario starts with the same invented motion:
+
+- Angle: 110 + 50 cos(pi t) degrees.
+- Known instantaneous derivative: -50 pi sin(pi t) degrees/second.
+- Optional deterministic angle noise: 0.4 sin(12 pi t) degrees.
+- Regular timestamps: every 0.05 seconds for 10 seconds.
+- Gap condition: omit timestamps strictly between 4 and 4.8 seconds.
+
+| Scenario | Samples | Midpoint-derivative RMSE (deg/s) | Peak absolute derived rate (deg/s) |
+| --- | --- | --- | --- |
+| Regular, clean | 201 | 0.114156 | 156.434465 |
+| Regular, noisy | 201 | 9.153694 | 164.893263 |
+| Gap, clean | 186 | 2.673276 | 156.434465 |
+| Gap, noisy | 186 | 9.509674 | 164.893263 |
+
+The comparison uses the known instantaneous derivative at each retained interval
+midpoint as its reference. A finite difference is an **interval-average rate**, so
+it need not equal the instantaneous midpoint derivative even with no noise.
+RMSE weights retained intervals equally, not by elapsed time. These numbers
+illustrate discretization and noise sensitivity in this synthetic setup; they
+are not estimates of clinical accuracy or general error bounds. All four panels
+use the same vertical scale to support comparison.
+
 ## Why sampling diagnostics matter
 
 An angular velocity can be arithmetically correct while hiding motion between
@@ -55,14 +113,14 @@ python -m unittest discover -v
 ```
 
 Optional installation: `python -m pip install .`. The installed command is
-`aria-research`, with the same arguments. Reports and sampling options apply only
-to the `angles` command. The `--synthetic` flag is a label for invented data; it
+`aria-research`, with the same arguments. Reports and sampling options apply to the `angles` and `landmarks` commands. The `--synthetic` flag is a label for invented data; it
 does not verify whether a dataset is synthetic.
 
 ## Python API
 
 | Function | Input | Output |
 | --- | --- | --- |
+| `angles_from_landmarks` | Generic 2D landmark rows and positive axis scales | Timestamp and interior-angle rows |
 | `elbow_angle` | Shoulder, elbow, wrist coordinates in 2D or 3D | Interior angle in degrees |
 | `summarize_angles` | Times and interior angles | Original kinematic endpoints |
 | `sampling_diagnostics` | Times and optional interval threshold | Min, median, max intervals and optional flag count |
@@ -108,14 +166,14 @@ Errors identify the line and expected field without repeating raw cell contents.
 Run `python -m unittest discover -v`. Tests cover analytic geometry, rotation,
 irregular sampling, paired arithmetic, invalid inputs, CSV errors, report contents,
 CLI output, and protection against overwriting an existing report. GitHub Actions
-runs on Python 3.10, 3.12, and 3.13. Test results support software behavior;
+runs on Python 3.10, 3.12, and 3.13 on Linux and Windows. Test results support software behavior;
 they do not establish clinical validity or measurement reliability.
 
 ## Contribute
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md). Useful next work includes an independently
-checked noise-sensitivity example and an adapter for a documented coordinate
-format with explicit scaling. Discuss methodological assumptions before coding.
+Read [CONTRIBUTING.md](CONTRIBUTING.md). Useful next work includes an independent audit of the synthetic benchmark and a
+documented adapter for one specific pose-export format, including confidence and
+missingness conventions. Discuss methodological assumptions before coding.
 
 ## Privacy and limitations
 
@@ -136,3 +194,4 @@ change interpretation. This utility is not a diagnostic or clinical decision too
 ## License
 
 [MIT](LICENSE).
+

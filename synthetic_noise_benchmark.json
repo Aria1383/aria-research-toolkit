@@ -1,0 +1,46 @@
+{
+  "synthetic": true,
+  "version": "0.3.0",
+  "angle_formula": "110 + 50*cos(pi*t) degrees",
+  "instantaneous_derivative_formula": "-50*pi*sin(pi*t) degrees/second",
+  "noise_formula": "0.4*sin(12*pi*t) degrees when enabled",
+  "sample_interval_s": 0.05,
+  "duration_s": 10,
+  "gap_definition": "Omit samples where 4 < t < 4.8 seconds",
+  "rmse_reference": "Known instantaneous derivative evaluated at each retained interval midpoint",
+  "interpretation": "Finite differences are interval averages; mismatch includes discretization, gaps, and optional synthetic noise. No clinical accuracy claim.",
+  "scenarios": [
+    {
+      "scenario": "regular_clean",
+      "noise_amplitude_deg": 0.0,
+      "samples": 201,
+      "midpoint_derivative_rmse_deg_s": 0.1141561841118924,
+      "peak_absolute_velocity_deg_s": 156.43446504023308,
+      "intervals_above_0_2_s": 0
+    },
+    {
+      "scenario": "regular_noisy",
+      "noise_amplitude_deg": 0.4,
+      "samples": 201,
+      "midpoint_derivative_rmse_deg_s": 9.153694296532361,
+      "peak_absolute_velocity_deg_s": 164.89326348341908,
+      "intervals_above_0_2_s": 0
+    },
+    {
+      "scenario": "gap_clean",
+      "noise_amplitude_deg": 0.0,
+      "samples": 186,
+      "midpoint_derivative_rmse_deg_s": 2.6732762972671043,
+      "peak_absolute_velocity_deg_s": 156.43446504023308,
+      "intervals_above_0_2_s": 1
+    },
+    {
+      "scenario": "gap_noisy",
+      "noise_amplitude_deg": 0.4,
+      "samples": 186,
+      "midpoint_derivative_rmse_deg_s": 9.509674421121682,
+      "peak_absolute_velocity_deg_s": 164.89326348341908,
+      "intervals_above_0_2_s": 1
+    }
+  ]
+}

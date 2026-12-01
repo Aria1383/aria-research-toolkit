@@ -10,5 +10,6 @@ Do not attach participant data, videos, internal documents, credentials, or
 institutional software. Keep public error reports limited to synthetic inputs.
 
 Useful contributions include independently derived numerical examples, documentation of sampling limitations,
-and coordinate-format adapters with explicit axis scaling. Discuss major changes first.
+and documented pose-export adapters with explicit axis scaling, confidence, and missingness rules. Discuss major changes first.
 Contributions are reviewed for correctness and utility.
+
