@@ -26,6 +26,54 @@ class AngleTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 elbow_angle(*points)
 
+    def test_oblique_2d_rotations_about_nonzero_elbow(self):
+        # Equal-scale Cartesian coordinates in arbitrary length units.
+        # Limb vectors (1, 0) and (1/2, sqrt(3)/2) have unit length and
+        # dot product 1/2, hence an independently known angle of 60 degrees.
+        points = ((3, -1), (2, -1), (2.5, -1 + math.sqrt(3) / 2))
+        for theta in (0, math.pi / 6, -math.pi / 2, math.pi, 2.3):
+            c, s = math.cos(theta), math.sin(theta)
+            rotated = [(c*x - s*y, s*x + c*y) for x, y in points]
+            with self.subTest(theta=theta):
+                # Absolute tolerance in degrees, including roundoff from rotation.
+                self.assertAlmostEqual(elbow_angle(*rotated), 60, delta=1e-10)
+
+    def test_oblique_3d_composed_rotations(self):
+        # Relative to elbow (2,-3,5), vectors a=(1,1,0), b=(1,0,1)
+        # satisfy a.b=1 and |a|=|b|=sqrt(2); acos(1/2)=60 degrees.
+        # Unlike a rotated xy-plane fixture, the starting vectors use all axes.
+        points = ((3, -2, 5), (2, -3, 5), (3, -3, 6))
+        for angles in ((0, 0, 0), (0.4, -0.7, 1.2),
+                       (-math.pi / 2, math.pi / 3, math.pi), (2.1, 0.8, -1.3)):
+            cx, cy, cz = map(math.cos, angles)
+            sx, sy, sz = map(math.sin, angles)
+            rotated = []
+            for x, y, z in points:
+                y, z = cx*y - sx*z, sx*y + cx*z  # x rotation
+                x, z = cy*x + sy*z, -sy*x + cy*z  # y rotation
+                x, y = cz*x - sz*y, sz*x + cz*y  # z rotation
+                rotated.append((x, y, z))
+            with self.subTest(angles=angles):
+                self.assertAlmostEqual(elbow_angle(*rotated), 60, delta=1e-10)
+
+    def test_degenerate_and_nonfinite_geometry_in_each_point(self):
+        for dimension in (2, 3):
+            origin = (0,) * dimension
+            unit = (1,) + (0,) * (dimension - 1)
+            for points in ((origin, origin, unit), (unit, origin, origin),
+                           (origin, origin, origin)):
+                with self.subTest(points=points), self.assertRaises(ValueError):
+                    elbow_angle(*points)
+            for point_index in range(3):
+                for axis in range(dimension):
+                    for value in (math.nan, math.inf, -math.inf):
+                        points = [list(unit), list(origin), [0, 1] + [0] * (dimension - 2)]
+                        points[point_index][axis] = value
+                        with self.subTest(dimension=dimension, point=point_index,
+                                          axis=axis, value=value):
+                            with self.assertRaisesRegex(ValueError, "finite"):
+                                elbow_angle(*points)
+
     def test_irregular_sampling_and_distinct_velocity_endpoints(self):
         result = summarize_angles([0, 0.5, 2], [180, 90, 180])
         self.assertEqual(result["observed_angle_range_deg"], 90)
