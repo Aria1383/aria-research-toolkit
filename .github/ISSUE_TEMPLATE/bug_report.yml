@@ -1,0 +1,54 @@
+name: Bug report
+description: Reproduce a software problem using synthetic data.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Include only synthetic inputs and sanitized output.
+        Do not attach patient data, unpublished results, participant identifiers,
+        private file paths, credentials, internal code, or real-data HTML reports.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Public report check
+      options:
+        - label: This report contains only non-sensitive information and synthetic examples.
+          required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system and Python version
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal synthetic input and exact command
+      description: Use a bundled example or the smallest invented CSV that reproduces the problem. Include column names and units.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual behavior
+      description: For numerical issues, explain the independent expected calculation, units, and assumptions.
+    validations:
+      required: true
+  - type: dropdown
+    id: impact
+    attributes:
+      label: Main impact
+      options:
+        - Incorrect numerical output
+        - Task cannot complete
+        - Unclear output or instructions
+        - Other software problem
+    validations:
+      required: true
