@@ -1,0 +1,21 @@
+# Local Python artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+
+# Private pilot working material: never publish actual responses or contacts
+/private/
+/pilot-private/
+/Researcher_Pilot_50_Tracker.xlsx
+/Researcher_Pilot_50_Plan.docx
+/Researcher_Pilot_50_Plan.md
+/pilot_contacts*.csv
+/pilot_responses*.csv
+
+# Locally generated trial reports may contain measurements
+/pilot_A*.html
+/pilot_B*.html
+/pilot_B_angles*.csv

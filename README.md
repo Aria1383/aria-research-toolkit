@@ -12,6 +12,13 @@ validated measurement system. External adoption has not been established.
 
 ![Synthetic recording with a deliberate sampling gap](synthetic_preview.svg)
 
+## Researcher pilot
+
+Try the [15-minute researcher pilot](PILOT.md) and share [critical feedback](FEEDBACK.md).
+The target is 50 distinct completed trials; it is a goal, not a current user count.
+See the [recorded status and evidence policy](ADOPTION.md). Participation is voluntary;
+no star, endorsement, or contribution is required. Use synthetic examples only.
+
 ## Try a complete workflow
 
 Download this repository, open a terminal in its folder, and run:
@@ -196,4 +203,3 @@ change interpretation. This utility is not a diagnostic or clinical decision too
 ## License
 
 [MIT](LICENSE).
-
