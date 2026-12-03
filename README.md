@@ -21,6 +21,50 @@ no star, endorsement, or contribution is required. Use synthetic examples only.
 
 ## Try a complete workflow
 
+### Use your existing CSV export without renaming columns
+
+The current `main` branch includes a CSV importer (not included in the v0.3.0
+release archive). Download the current repository to use it. Select your time
+and angle columns explicitly and declare their units. This example maps an
+invented four-column export with milliseconds and radians into seconds/degrees,
+then creates the existing offline report in one command:
+
+```sh
+python import_angles.py synthetic_export.csv --time-column Elapsed_ms --angle-column Elbow_rad --time-unit ms --angle-unit rad --output-csv imported_angles.csv --html-report imported_report.html --synthetic
+```
+
+Open `imported_report.html` locally. The canonical CSV contains only `time_s`
+and `angle_deg`, with all three observations retained. Expected times are
+0, 0.5, 2 seconds; angles are 180, 90, 180 degrees; peak absolute velocity is
+180 deg/s and signed velocity range is 240 deg/s. Two unselected columns are
+discarded. Their values and the source path are not copied into the report or
+summary. The measurements themselves can still be sensitive.
+
+To validate your mapping before writing files:
+
+```sh
+python import_angles.py synthetic_export.csv --time-column Elapsed_ms --angle-column Elbow_rad --time-unit ms --angle-unit rad --check-only
+```
+
+For an approved local export, substitute the filename and exact column names.
+Quote names containing spaces. Supported time units are `s`, `ms`, and `us`;
+angle units are `deg` and `rad`. Use `--delimiter semicolon` or `--delimiter tab`
+when needed. Decimal numbers must use a decimal point; decimal commas, date/time
+strings, frame indices, vendor metadata preambles, and multirow headers are not
+supported. This is a generic delimited-text adapter, not a tested vendor adapter.
+
+The selected angle must already represent an interior elbow angle in [0, 180]
+degrees after conversion. Signed joint angles and flexion-angle conventions are
+not automatically transformed. Column names and units are never guessed.
+Duplicate/empty headers, missing selected cells, nonfinite numbers, inconsistent
+row lengths, non-increasing timestamps, and overflowing calculations reject the
+recording. Rows are never silently dropped, sorted, smoothed, or interpolated.
+Both output paths must be new and distinct; existing files are protected, with
+best-effort rollback if the second output fails. Keep real recordings local and
+use `--synthetic` only for invented data.
+
+### Start from an already standardized angle CSV
+
 Download this repository, open a terminal in its folder, and run:
 
 ```sh

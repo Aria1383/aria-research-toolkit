@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased (current main branch)
+
+- Add `import_angles.py` to map selected CSV columns and explicit time/angle units.
+- Support comma, semicolon, and tab delimiters; seconds, milliseconds, microseconds;
+  degrees and radians. No schema inference, vendor-format claim, or row repair.
+- Validate imports before writing and export only canonical time/angle columns.
+- Generate an offline report alongside the converted CSV, or validate with check-only.
+- Add an invented export and unit-conversion, rejection, privacy, and CLI checks.
+
 ## 0.3.0
 
 - Convert generic 2D shoulder/elbow/wrist CSVs to angles with explicit axis scaling.
